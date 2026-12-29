@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Shield AI — Security Dashboard</title>
+  <style>
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .kpi-value.high { color: var(--danger); }
+    .kpi-value.ok { color: var(--ok); }
+    .sev-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .sev-HIGH { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+    .sev-MEDIUM { background: rgba(251, 191, 36, 0.16); color: #fde68a; }
+    .sev-LOW { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --border: #253247;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 14px; border-radius: 8px; cursor: pointer; font-weight: 600;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #192334; }
+    button:active:not(:disabled) { transform: scale(0.95); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #06101c; border-color: var(--accent); }
+    button.active { outline: 2px solid var(--accent); background: #17263a; }
+    button.clicked-flash { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    input, select, textarea {
+      background: #0b0f17; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; width: 100%;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .badge-locked { color: var(--danger); font-weight: 700; }
+    .badge-unlocked { color: var(--ok); font-weight: 700; }
+    pre {
+      background: #070a10; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow: auto; color: #cbd5e1;
+    }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      z-index: 1000; align-items: center; justify-content: center; padding: 16px;
+      opacity: 0; transition: opacity 0.16s ease;
+    }
+    .modal-backdrop.open { display: flex; opacity: 1; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      width: 100%; max-width: 380px; padding: 20px;
+      transform: translateY(8px) scale(0.98); transition: transform 0.16s ease;
+    }
+    .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+    .error-text { color: var(--danger); font-size: 0.9rem; min-height: 20px; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; font-size: 0.9rem; }
+
+    /* Toast feedback */
+    #toast-container {
+      position: fixed; top: 18px; right: 18px; z-index: 2000;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      background: #162032; color: var(--text); border: 1px solid var(--accent);
+      border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      animation: toastIn 0.18s ease forwards;
+    }
+    .toast.error { border-color: var(--danger); color: #fecaca; }
+    .toast.ok { border-color: var(--ok); color: #a7f3d0; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <div class="container">
+    <div class="top-bar">
+      <div>
+        <h2 style="margin:0;">API Shield AI</h2>
+        <div style="color:var(--muted); font-size:0.9rem;">Backend Traffic Defense &amp; Controlled Lab</div>
+      </div>
+      <div class="tabs">
+        <button id="tab-monitoring" class="active" onclick="switchTab('monitoring', this)">Monitoring</button>
+        <button id="tab-attack-lab" onclick="onAttackLabTabClick(this)">
+          <span id="attack-lab-lock-icon">🔒</span> Attack Lab
+        </button>
+        <button id="import-btn" onclick="openImportModal(this)">🔒 Import</button>
+        <button id="export-btn" onclick="exportAlerts(this)">🔒 Export CSV</button>
+      </div>
+    </div>
+
+<!-- Monitoring Section (Old Style: KPI Cards + Alerts Table) -->
+    <section id="section-monitoring" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;">Monitoring Overview</h3>
+          <div style="color:var(--muted); font-size:0.85rem;">Live security telemetry &amp; recent alerts</div>
+        </div>
+        <div class="row" style="margin:0;">
+          <span id="mon-last-updated" style="color:var(--muted); font-size:0.82rem;">Updated: --</span>
+          <button onclick="loadAlerts(this)">Refresh</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Alerts</div>
+          <div id="kpi-total" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">High Severity</div>
+          <div id="kpi-high" class="kpi-value high">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Unique Alert Types</div>
+          <div id="kpi-types" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Shield Status</div>
+          <div class="kpi-value ok">ACTIVE</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Type</th><th>Severity</th><th>Path</th><th>Detail</th><th>Time</th></tr>
+        </thead>
+        <tbody id="alerts-body">
+          <tr><td colspan="6" style="color:var(--muted);">Loading...</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Attack Lab Section (Kept familiar) -->
+    <section id="section-attack-lab" class="card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h3 style="margin:0;">Attack Lab</h3>
+          <div id="attack-auth-status" class="badge-locked" style="margin-top:4px;">Locked</div>
+        </div>
+        <div class="row" style="margin:0;">
+          <button onclick="openAttackModal(this)">Change Credentials</button>
+          <button onclick="lockAttackLab(this)">Lock Tab</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:14px;">
+        <div>
+          <label>Scenario</label>
+          <select id="attack-scenario">
+            <option value="RATE_ABUSE">RATE_ABUSE</option>
+            <option value="BRUTE_FORCE">BRUTE_FORCE</option>
+            <option value="BOLA_ACCESS">BOLA_ACCESS</option>
+            <option value="OPENAPI_DRIFT">OPENAPI_DRIFT</option>
+            <option value="ML_ANOMALY">ML_ANOMALY</option>
+          </select>
+        </div>
+        <div>
+          <label>Target Path</label>
+          <input id="attack-path" value="/api/v1/shadow-admin" />
+        </div>
+        <div>
+          <label>Intensity</label>
+          <input id="attack-intensity" type="number" value="25" min="1" max="500" />
+        </div>
+      </div>
+      <div class="row">
+        <button id="run-attack-btn" class="primary" onclick="runAttackSimulation(this)">Run Simulated Attack</button>
+      </div>
+      <pre id="attack-output">Ready.</pre>
+    </section>
+  </div>
+
+  <!-- Modal 1: Attack Lab (Username + Password) -->
+  <div id="attack-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="margin:0 0 6px 0;">Enter Credentials</h3>
+      <div style="color:var(--muted); font-size:0.85rem; margin-bottom:12px;">
+        Attack Lab requires authorized username and password.
+      </div>
+      <div style="margin-bottom:10px;">
+        <input id="al-username" type="text" placeholder="Username" autocomplete="username" />
+      </div>
+      <div>
+        <input id="al-password" type="password" placeholder="Password" autocomplete="current-password" />
+      </div>
+      <div id="al-error" class="error-text"></div>
+      <div class="row">
+        <button id="al-submit-btn" class="primary" onclick="submitAttackCredentials(this)">Unlock</button>
+        <button onclick="closeModal('attack-modal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Password Only (Shared by Import & Export CSV) -->
+  <div id="password-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="pw-modal-title" style="margin:0 0 6px 0;">Enter Password</h3>
+      <div id="pw-modal-subtitle" style="color:var(--muted); font-size:0.85rem; margin-bottom:12px;">
+        Password required.
+      </div>
+      <div>
+        <input id="pw-input" type="password" placeholder="Password" autocomplete="current-password" />
+      </div>
+      <div id="pw-error" class="error-text"></div>
+      <div class="row">
+        <button id="pw-submit-btn" class="primary">Unlock</button>
+        <button onclick="closeModal('password-modal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Payload Modal -->
+  <div id="import-panel-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:500px;">
+      <h3 style="margin:0 0 8px 0;">Import JSON Records</h3>
+      <textarea id="imp-json" rows="6">[{"event":"seed_check","status":"ok"}]</textarea>
+      <div id="imp-panel-error" class="error-text"></div>
+      <div class="row">
+        <button id="imp-upload-btn" class="primary" onclick="sendImportPayload(this)">Upload Records</button>
+        <button onclick="closeModal('import-panel-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let pendingExportAfterAuth = false;
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.2s ease";
+        setTimeout(() => el.remove(), 220);
+      }, 2200);
+    }
+
+    function flashButton(btn) {
+      if (!btn) return;
+      btn.classList.add("clicked-flash");
+      setTimeout(() => btn.classList.remove("clicked-flash"), 280);
+    }
+
+    function setButtonBusy(btn, busyText) {
+      if (!btn) return () => {};
+      const prevHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `⏳ ${busyText}`;
+      return () => {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      };
+    }
+
+    function openModal(id, focusSelector = null) {
+      const backdrop = document.getElementById(id);
+      backdrop.classList.add("open");
+      if (focusSelector) {
+        setTimeout(() => document.querySelector(focusSelector)?.focus(), 60);
+      }
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function hasAttackAuth() {
+      return Boolean(sessionStorage.getItem("al_user") && sessionStorage.getItem("al_pass"));
+    }
+
+    function updateAuthUI() {
+      const attackUnlocked = hasAttackAuth();
+      document.getElementById("attack-lab-lock-icon").textContent = attackUnlocked ? "🔓" : "🔒";
+      const statusEl = document.getElementById("attack-auth-status");
+      statusEl.textContent = attackUnlocked ? "Unlocked (Session Active)" : "Locked";
+      statusEl.className = attackUnlocked ? "badge-unlocked" : "badge-locked";
+
+      const impUnlocked = Boolean(sessionStorage.getItem("imp_pass"));
+      document.getElementById("import-btn").textContent = impUnlocked ? "🔓 Import" : "🔒 Import";
+
+      const expUnlocked = Boolean(sessionStorage.getItem("exp_pass"));
+      document.getElementById("export-btn").textContent = expUnlocked ? "🔓 Export CSV" : "🔒 Export CSV";
+    }
+
+    function switchTab(tab, btn = null) {
+      flashButton(btn);
+      document.getElementById("section-monitoring").style.display = tab === "monitoring" ? "block" : "none";
+      document.getElementById("section-attack-lab").style.display = tab === "attack-lab" ? "block" : "none";
+      document.getElementById("tab-monitoring").classList.toggle("active", tab === "monitoring");
+      document.getElementById("tab-attack-lab").classList.toggle("active", tab === "attack-lab");
+      if (tab === "monitoring") loadAlerts();
+    }
+
+    function onAttackLabTabClick(btn = null) {
+      flashButton(btn);
+      if (!hasAttackAuth()) {
+        showToast("Attack Lab is locked — enter credentials", "info");
+        openAttackModal();
+        return;
+      }
+      switchTab("attack-lab", btn);
+    }
+
+    function openAttackModal(btn = null) {
+      flashButton(btn);
+      document.getElementById("al-error").textContent = "";
+      document.getElementById("al-password").value = "";
+      openModal("attack-modal", "#al-username");
+    }
+
+    function lockAttackLab(btn = null) {
+      flashButton(btn);
+      sessionStorage.removeItem("al_user");
+      sessionStorage.removeItem("al_pass");
+      updateAuthUI();
+      showToast("Attack Lab locked", "info");
+      switchTab("monitoring");
+    }
+
+    async function submitAttackCredentials(btn = null) {
+      const username = document.getElementById("al-username").value.trim();
+      const password = document.getElementById("al-password").value;
+      const errEl = document.getElementById("al-error");
+      errEl.textContent = "";
+
+      if (!username || !password) {
+        errEl.textContent = "Username and password are required.";
+        return;
+      }
+
+      const done = setButtonBusy(btn, "Verifying...");
+      try {
+        const res = await fetch("/api/auth/attack-lab/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          errEl.textContent = data.detail || "Invalid credentials.";
+          showToast(errEl.textContent, "error");
+          return;
+        }
+
+        sessionStorage.setItem("al_user", username);
+        sessionStorage.setItem("al_pass", password);
+        updateAuthUI();
+        closeModal("attack-modal");
+        showToast("Attack Lab unlocked", "ok");
+        switchTab("attack-lab");
+      } finally {
+        done();
+      }
+    }
+
+    function openPasswordModal({ title, subtitle, buttonText, onSubmit }) {
+      document.getElementById("pw-modal-title").textContent = title;
+      document.getElementById("pw-modal-subtitle").textContent = subtitle;
+      document.getElementById("pw-input").value = "";
+      document.getElementById("pw-error").textContent = "";
+      const btn = document.getElementById("pw-submit-btn");
+      btn.textContent = buttonText;
+      btn.onclick = () => onSubmit(btn);
+      openModal("password-modal", "#pw-input");
+    }
+
+    function openImportModal(btn = null) {
+      flashButton(btn);
+      showToast("Import requires password", "info");
+      openPasswordModal({
+        title: "Enter Import Password",
+        subtitle: "Import requires password only.",
+        buttonText: "Unlock & Import",
+        onSubmit: submitImportPassword,
+      });
+    }
+
+    async function submitImportPassword(btn = null) {
+      const password = document.getElementById("pw-input").value;
+      const errEl = document.getElementById("pw-error");
+      errEl.textContent = "";
+
+      if (!password) {
+        errEl.textContent = "Password is required.";
+        return;
+      }
+
+      const done = setButtonBusy(btn, "Verifying...");
+      try {
+        const res = await fetch("/api/auth/import/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password }),
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          errEl.textContent = data.detail || "Invalid password.";
+          showToast(errEl.textContent, "error");
+          return;
+        }
+
+        sessionStorage.setItem("imp_pass", password);
+        updateAuthUI();
+        closeModal("password-modal");
+        showToast("Import unlocked", "ok");
+        document.getElementById("imp-panel-error").textContent = "";
+        openModal("import-panel-modal");
+      } finally {
+        done();
+      }
+    }
+
+    async function sendImportPayload(btn = null) {
+      const errEl = document.getElementById("imp-panel-error");
+      errEl.textContent = "";
+      let records;
+      try {
+        records = JSON.parse(document.getElementById("imp-json").value);
+        if (!Array.isArray(records)) throw new Error("Must be a JSON array");
+      } catch (e) {
+        errEl.textContent = "Invalid JSON array: " + e.message;
+        return;
+      }
+
+      const done = setButtonBusy(btn, "Uploading...");
+      try {
+        const res = await fetch("/api/import", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Import-Pass": sessionStorage.getItem("imp_pass") || "",
+          },
+          body: JSON.stringify({ source: "dashboard_ui", records }),
+        });
+
+        if (res.status === 401) {
+          sessionStorage.removeItem("imp_pass");
+          updateAuthUI();
+          closeModal("import-panel-modal");
+          showToast("Import session expired", "error");
+          openImportModal();
+          return;
+        }
+
+        const data = await res.json();
+        showToast(`Imported ${data.count} record(s)`, "ok");
+        closeModal("import-panel-modal");
+      } finally {
+        done();
+      }
+    }
+
+    async function runAttackSimulation(btn = null) {
+      const done = setButtonBusy(btn, "Running...");
+      try {
+        const res = await fetch("/api/attack-lab/run", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-User": sessionStorage.getItem("al_user") || "",
+            "X-Admin-Pass": sessionStorage.getItem("al_pass") || "",
+          },
+          body: JSON.stringify({
+            scenario: document.getElementById("attack-scenario").value,
+            target_path: document.getElementById("attack-path").value,
+            intensity: Number(document.getElementById("attack-intensity").value || 10),
+          }),
+        });
+
+        if (res.status === 401) {
+          lockAttackLab();
+          showToast("Session expired — re-enter credentials", "error");
+          openAttackModal();
+          return;
+        }
+
+        const data = await res.json();
+        document.getElementById("attack-output").textContent = JSON.stringify(data, null, 2);
+        showToast("Simulated attack recorded", "ok");
+      } finally {
+        done();
+      }
+    }
+
+    function openExportModal(btn = null) {
+      flashButton(btn);
+      showToast("Export requires password", "info");
+      openPasswordModal({
+        title: "Enter Export Password",
+        subtitle: "Export requires password only.",
+        buttonText: "Unlock & Export",
+        onSubmit: submitExportPassword,
+      });
+    }
+
+    async function submitExportPassword(btn = null) {
+      const password = document.getElementById("pw-input").value;
+      const errEl = document.getElementById("pw-error");
+      errEl.textContent = "";
+
+      if (!password) {
+        errEl.textContent = "Password is required.";
+        return;
+      }
+
+      const done = setButtonBusy(btn, "Verifying...");
+      try {
+        const res = await fetch("/api/auth/export/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password }),
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          errEl.textContent = data.detail || "Invalid password.";
+          showToast(errEl.textContent, "error");
+          return;
+        }
+
+        sessionStorage.setItem("exp_pass", password);
+        updateAuthUI();
+        closeModal("password-modal");
+        showToast("Export unlocked", "ok");
+        if (pendingExportAfterAuth) {
+          pendingExportAfterAuth = false;
+          await exportAlerts();
+        }
+      } finally {
+        done();
+      }
+    }
+
+    async function exportAlerts(btn = null) {
+      flashButton(btn);
+      const pass = sessionStorage.getItem("exp_pass");
+      if (!pass) {
+        pendingExportAfterAuth = true;
+        openExportModal(btn);
+        return;
+      }
+
+      const done = setButtonBusy(btn, "Exporting...");
+      try {
+        const res = await fetch("/api/export", {
+          headers: { "X-Export-Pass": pass },
+        });
+
+        if (res.status === 401) {
+          sessionStorage.removeItem("exp_pass");
+          updateAuthUI();
+          pendingExportAfterAuth = true;
+          showToast("Export session expired", "error");
+          openExportModal();
+          return;
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "api_shield_alerts.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("CSV exported", "ok");
+      } finally {
+        done();
+      }
+    }
+
+    async function loadAlerts(btn = null) {
+      const done = setButtonBusy(btn, "Refreshing...");
+      try {
+        const res = await fetch("/alerts?limit=50");
+        const rows = await res.json();
+
+        const highCount = rows.filter(r => String(r.severity).toUpperCase() === "HIGH").length;
+        const uniqueTypes = new Set(rows.map(r => r.alert_type)).size;
+
+        document.getElementById("kpi-total").textContent = rows.length;
+        document.getElementById("kpi-high").textContent = highCount;
+        document.getElementById("kpi-types").textContent = uniqueTypes;
+        document.getElementById("mon-last-updated").textContent =
+          "Updated: " + new Date().toLocaleTimeString();
+
+        const tbody = document.getElementById("alerts-body");
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No alerts yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(r => {
+          const sev = String(r.severity || "LOW").toUpperCase();
+          return `
+            <tr>
+              <td>${r.id}</td>
+              <td>${r.alert_type}</td>
+              <td><span class="sev-badge sev-${sev}">${sev}</span></td>
+              <td>${r.path}</td>
+              <td>${r.detail}</td>
+              <td>${r.created_at}</td>
+            </tr>
+          `;
+        }).join("");
+      } finally {
+        done();
+      }
+    }
+
+    // Allow Enter key inside modals
+    document.getElementById("al-password").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitAttackCredentials(document.getElementById("al-submit-btn"));
+    });
+    document.getElementById("pw-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("pw-submit-btn").click();
+    });
+
+    updateAuthUI();
+    loadAlerts();
+  </script>
+</body>
+</html>
