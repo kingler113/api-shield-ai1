@@ -7,8 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel
+
+try:
+    from detector import classify_scenario as _external_classify_scenario
+except ImportError:
+    _external_classify_scenario = None
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("DB_PATH", str(BASE_DIR / "api_shield.db")))
@@ -20,7 +25,7 @@ ADMIN_PASS = os.getenv("ADMIN_PASS", "")
 IMPORT_PASS = os.getenv("IMPORT_PASS", "")
 EXPORT_PASS = os.getenv("EXPORT_PASS", IMPORT_PASS)
 
-app = FastAPI(title="API Shield AI", version="1.2.0")
+app = FastAPI(title="API Shield AI", version="1.2.1")
 
 _policy_lock = threading.RLock()
 _db_lock = threading.Lock()
@@ -82,7 +87,8 @@ def load_policy() -> dict[str, Any]:
         try:
             data = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
             merged = dict(DEFAULT_POLICY)
-            merged.update(data)
+            if isinstance(data, dict):
+                merged.update(data)
             return merged
         except Exception:
             return dict(DEFAULT_POLICY)
@@ -213,6 +219,42 @@ def record_alert(alert_type: str, severity: str, path: str, detail: str) -> None
             conn.close()
 
 
+def run_detection(scenario: str, target_path: str, intensity: int, ml_threshold: float) -> dict[str, Any]:
+    if _external_classify_scenario is not None:
+        res = _external_classify_scenario(
+            scenario=scenario,
+            target_path=target_path,
+            intensity=intensity,
+            ml_threshold=ml_threshold,
+        )
+        return {
+            "alert_type": res.alert_type,
+            "severity": res.severity,
+            "action": res.action,
+            "risk_score": res.risk_score,
+            "detail": res.detail,
+        }
+
+    normalized = (scenario or "RATE_ABUSE").upper().strip()
+    safe_intensity = max(1, int(intensity))
+    severity = "HIGH" if normalized in {"BOLA_ACCESS", "BRUTE_FORCE", "SQLI"} else "MEDIUM"
+    action = "BLOCK_AND_ALERT" if severity == "HIGH" else "THROTTLE_AND_LOG"
+    risk_score = round(min(0.99, 0.55 + (safe_intensity / 100.0) * 0.4), 2)
+    detail = f"Simulated {normalized} on {target_path} (intensity={safe_intensity}, score={risk_score})"
+    return {
+        "alert_type": normalized,
+        "severity": severity,
+        "action": action,
+        "risk_score": risk_score,
+        "detail": detail,
+    }
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "api-shield-ai"}
@@ -286,14 +328,25 @@ def run_attack_lab(
             detail="Attack Lab is disabled by runtime policy",
         )
 
-    scenario = body.scenario.upper().strip()
-    severity = "HIGH" if scenario in {"BOLA_ACCESS", "BRUTE_FORCE"} else "MEDIUM"
-    detail = f"Simulated {scenario} with intensity={body.intensity}"
-    record_alert(scenario, severity, body.target_path, detail)
+    detection = run_detection(
+        scenario=body.scenario,
+        target_path=body.target_path,
+        intensity=body.intensity,
+        ml_threshold=float(policy.get("ml_anomaly_threshold", 0.75)),
+    )
+    record_alert(
+        detection["alert_type"],
+        detection["severity"],
+        body.target_path,
+        detection["detail"],
+    )
 
     return {
         "status": "completed",
-        "scenario": scenario,
+        "scenario": detection["alert_type"],
+        "severity": detection["severity"],
+        "action": detection["action"],
+        "risk_score": detection["risk_score"],
         "target_path": body.target_path,
         "intensity": body.intensity,
         "alert_recorded": True,

@@ -5,41 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>API Shield AI — Security Dashboard</title>
   <style>
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi-card {
-      background: #0b0f17;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-    }
-    .kpi-label {
-      color: var(--muted);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .kpi-value {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-top: 4px;
-    }
-    .kpi-value.high { color: var(--danger); }
-    .kpi-value.ok { color: var(--ok); }
-    .sev-badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-    .sev-HIGH { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
-    .sev-MEDIUM { background: rgba(251, 191, 36, 0.16); color: #fde68a; }
-    .sev-LOW { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
     :root {
       --bg: #0b0f17;
       --panel: #131a26;
@@ -49,10 +14,11 @@
       --accent: #38bdf8;
       --danger: #f87171;
       --ok: #34d399;
+      --warn: #fbbf24;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .container { max-width: 1000px; margin: 0 auto; }
+    .container { max-width: 1040px; margin: 0 auto; }
     .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
     .tabs { display: flex; gap: 10px; flex-wrap: wrap; }
     button {
@@ -81,8 +47,84 @@
     .badge-unlocked { color: var(--ok); font-weight: 700; }
     pre {
       background: #070a10; border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; overflow: auto; color: #cbd5e1;
+      padding: 12px; overflow: auto; color: #cbd5e1; max-height: 260px;
     }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .kpi-value.high { color: var(--danger); }
+    .kpi-value.ok { color: var(--ok); }
+    .sev-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .sev-HIGH, .sev-CRITICAL { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+    .sev-MEDIUM { background: rgba(251, 191, 36, 0.16); color: #fde68a; }
+    .sev-LOW { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+
+    /* Monitoring Toolbar, Trend & Table interactivity */
+    .trend-box {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .trend-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .mon-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .mon-search-wrap { flex: 1 1 240px; min-width: 200px; }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-btn { padding: 6px 11px; font-size: 0.8rem; border-radius: 999px; }
+    .pill-btn.active { background: var(--accent); color: #06101c; border-color: var(--accent); outline: none; }
+    .auto-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--muted); font-size: 0.84rem; cursor: pointer; user-select: none;
+    }
+    .auto-toggle input { width: auto; margin: 0; cursor: pointer; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; font-size: 0.9rem; }
+    #alerts-body tr { cursor: pointer; }
+    #alerts-body tr:hover { background: rgba(56, 189, 248, 0.08); }
+
+    /* Modals */
     .modal-backdrop {
       display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
       z-index: 1000; align-items: center; justify-content: center; padding: 16px;
@@ -96,8 +138,6 @@
     }
     .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
     .error-text { color: var(--danger); font-size: 0.9rem; min-height: 20px; margin-top: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; font-size: 0.9rem; }
 
     /* Toast feedback */
     #toast-container {
@@ -137,14 +177,18 @@
       </div>
     </div>
 
-<!-- Monitoring Section (Old Style: KPI Cards + Alerts Table) -->
+    <!-- Monitoring Section -->
     <section id="section-monitoring" class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
           <h3 style="margin:0;">Monitoring Overview</h3>
-          <div style="color:var(--muted); font-size:0.85rem;">Live security telemetry &amp; recent alerts</div>
+          <div style="color:var(--muted); font-size:0.85rem;">Live security telemetry &amp; recent alerts (click any row to inspect)</div>
         </div>
         <div class="row" style="margin:0;">
+          <label class="auto-toggle">
+            <input id="auto-refresh-toggle" type="checkbox" onchange="toggleAutoRefresh(this.checked)" />
+            Auto-refresh (5s)
+          </label>
           <span id="mon-last-updated" style="color:var(--muted); font-size:0.82rem;">Updated: --</span>
           <button onclick="loadAlerts(this)">Refresh</button>
         </div>
@@ -169,17 +213,39 @@
         </div>
       </div>
 
-      <table>
-        <thead>
-          <tr><th>ID</th><th>Type</th><th>Severity</th><th>Path</th><th>Detail</th><th>Time</th></tr>
-        </thead>
-        <tbody id="alerts-body">
-          <tr><td colspan="6" style="color:var(--muted);">Loading...</td></tr>
-        </tbody>
-      </table>
+      <div class="trend-box">
+        <div class="trend-head">
+          <span>Alerts Trend (Recent 24 Events)</span>
+          <span id="trend-summary">No data</span>
+        </div>
+        <svg id="trend-svg" width="100%" height="54" viewBox="0 0 480 54" preserveAspectRatio="none" aria-label="Alerts trend chart"></svg>
+      </div>
+
+      <div class="mon-toolbar">
+        <div class="mon-search-wrap">
+          <input id="alert-search" type="search" placeholder="Filter by type, path, or detail..." oninput="renderAlertsTable()" />
+        </div>
+        <div class="filter-pills" role="group" aria-label="Severity filter">
+          <button class="pill-btn active" data-sev="ALL" onclick="setSeverityFilter('ALL', this)">All</button>
+          <button class="pill-btn" data-sev="HIGH" onclick="setSeverityFilter('HIGH', this)">High</button>
+          <button class="pill-btn" data-sev="MEDIUM" onclick="setSeverityFilter('MEDIUM', this)">Medium</button>
+          <button class="pill-btn" data-sev="LOW" onclick="setSeverityFilter('LOW', this)">Low</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Type</th><th>Severity</th><th>Path</th><th>Detail</th><th>Time</th></tr>
+          </thead>
+          <tbody id="alerts-body">
+            <tr><td colspan="6" style="color:var(--muted);">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
-    <!-- Attack Lab Section (Kept familiar) -->
+    <!-- Attack Lab Section -->
     <section id="section-attack-lab" class="card" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
@@ -217,6 +283,22 @@
       </div>
       <pre id="attack-output">Ready.</pre>
     </section>
+  </div>
+
+  <!-- Alert Detail Modal -->
+  <div id="alert-detail-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:540px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 id="alert-detail-title" style="margin:0;">Alert Details</h3>
+        <span id="alert-detail-sev" class="sev-badge sev-LOW">LOW</span>
+      </div>
+      <div id="alert-detail-meta" style="color:var(--muted); font-size:0.85rem; margin-bottom:10px;"></div>
+      <pre id="alert-detail-json">{}</pre>
+      <div class="row">
+        <button class="primary" onclick="copyAlertJson(this)">Copy JSON</button>
+        <button onclick="closeModal('alert-detail-modal')">Close</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal 1: Attack Lab (Username + Password) -->
@@ -273,6 +355,17 @@
 
   <script>
     let pendingExportAfterAuth = false;
+    let cachedAlerts = [];
+    let activeSeverityFilter = "ALL";
+    let autoRefreshTimer = null;
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
@@ -621,50 +714,155 @@
       }
     }
 
+    function setSeverityFilter(sev, btn = null) {
+      activeSeverityFilter = sev;
+      document.querySelectorAll(".filter-pills .pill-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.sev === sev);
+      });
+      flashButton(btn);
+      renderAlertsTable();
+    }
+
+    function renderTrendChart(rows) {
+      const svg = document.getElementById("trend-svg");
+      const summary = document.getElementById("trend-summary");
+      if (!svg) return;
+
+      const slice = rows.slice(0, 24).reverse();
+      if (!slice.length) {
+        svg.innerHTML = '<text x="240" y="32" text-anchor="middle" fill="#93a4bc" font-size="12">No recent alert activity</text>';
+        summary.textContent = "No data";
+        return;
+      }
+
+      const high = slice.filter(r => String(r.severity).toUpperCase() === "HIGH").length;
+      const med = slice.filter(r => String(r.severity).toUpperCase() === "MEDIUM").length;
+      summary.textContent = `HIGH: ${high} · MED: ${med}`;
+
+      const width = 480;
+      const step = width / slice.length;
+      svg.innerHTML = slice.map((r, i) => {
+        const sev = String(r.severity || "LOW").toUpperCase();
+        const h = sev === "HIGH" || sev === "CRITICAL" ? 44 : sev === "MEDIUM" ? 28 : 16;
+        const fill = sev === "HIGH" || sev === "CRITICAL" ? "#f87171" : sev === "MEDIUM" ? "#fbbf24" : "#34d399";
+        const x = (i * step + 2).toFixed(1);
+        const w = Math.max(step - 4, 3).toFixed(1);
+        const y = (52 - h).toFixed(1);
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" opacity="0.9"></rect>`;
+      }).join("");
+    }
+
+    function openAlertDetailById(id) {
+      const row = cachedAlerts.find(r => Number(r.id) === Number(id));
+      if (!row) return;
+      const sev = String(row.severity || "LOW").toUpperCase();
+      document.getElementById("alert-detail-title").textContent = `Alert #${row.id} — ${row.alert_type}`;
+      const badge = document.getElementById("alert-detail-sev");
+      badge.textContent = sev;
+      badge.className = `sev-badge sev-${sev}`;
+      document.getElementById("alert-detail-meta").textContent =
+        `Path: ${row.path} · Time: ${row.created_at}`;
+      document.getElementById("alert-detail-json").textContent = JSON.stringify(row, null, 2);
+      openModal("alert-detail-modal");
+    }
+
+    async function copyAlertJson(btn = null) {
+      flashButton(btn);
+      const text = document.getElementById("alert-detail-json").textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Alert JSON copied", "ok");
+      } catch {
+        showToast("Copy failed — select manually", "error");
+      }
+    }
+
+    function renderAlertsTable() {
+      const tbody = document.getElementById("alerts-body");
+      const q = (document.getElementById("alert-search")?.value || "").trim().toLowerCase();
+
+      const filtered = cachedAlerts.filter(r => {
+        const sev = String(r.severity || "LOW").toUpperCase();
+        const sevMatch = activeSeverityFilter === "ALL" || sev === activeSeverityFilter;
+        if (!sevMatch) return false;
+        if (!q) return true;
+        const hay = `${r.id} ${r.alert_type} ${r.severity} ${r.path} ${r.detail}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        const emptyText = cachedAlerts.length
+          ? "No alerts match the current search or severity filter."
+          : "No alerts yet.";
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">${emptyText}</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const sev = String(r.severity || "LOW").toUpperCase();
+        return `
+          <tr onclick="openAlertDetailById(${Number(r.id)})">
+            <td>${escapeHtml(r.id)}</td>
+            <td>${escapeHtml(r.alert_type)}</td>
+            <td><span class="sev-badge sev-${escapeHtml(sev)}">${escapeHtml(sev)}</span></td>
+            <td>${escapeHtml(r.path)}</td>
+            <td>${escapeHtml(r.detail)}</td>
+            <td>${escapeHtml(r.created_at)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function toggleAutoRefresh(enabled) {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (enabled) {
+        autoRefreshTimer = setInterval(() => {
+          const isMonVisible = document.getElementById("section-monitoring").style.display !== "none";
+          if (isMonVisible) loadAlerts();
+        }, 5000);
+        showToast("Auto-refresh enabled (5s)", "ok");
+      } else {
+        showToast("Auto-refresh paused", "info");
+      }
+    }
+
     async function loadAlerts(btn = null) {
       const done = setButtonBusy(btn, "Refreshing...");
       try {
         const res = await fetch("/alerts?limit=50");
         const rows = await res.json();
+        cachedAlerts = Array.isArray(rows) ? rows : [];
 
-        const highCount = rows.filter(r => String(r.severity).toUpperCase() === "HIGH").length;
-        const uniqueTypes = new Set(rows.map(r => r.alert_type)).size;
+        const highCount = cachedAlerts.filter(r => String(r.severity).toUpperCase() === "HIGH").length;
+        const uniqueTypes = new Set(cachedAlerts.map(r => r.alert_type)).size;
 
-        document.getElementById("kpi-total").textContent = rows.length;
+        document.getElementById("kpi-total").textContent = cachedAlerts.length;
         document.getElementById("kpi-high").textContent = highCount;
         document.getElementById("kpi-types").textContent = uniqueTypes;
         document.getElementById("mon-last-updated").textContent =
           "Updated: " + new Date().toLocaleTimeString();
 
-        const tbody = document.getElementById("alerts-body");
-        if (!rows.length) {
-          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No alerts yet.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = rows.map(r => {
-          const sev = String(r.severity || "LOW").toUpperCase();
-          return `
-            <tr>
-              <td>${r.id}</td>
-              <td>${r.alert_type}</td>
-              <td><span class="sev-badge sev-${sev}">${sev}</span></td>
-              <td>${r.path}</td>
-              <td>${r.detail}</td>
-              <td>${r.created_at}</td>
-            </tr>
-          `;
-        }).join("");
+        renderTrendChart(cachedAlerts);
+        renderAlertsTable();
       } finally {
         done();
       }
     }
 
-    // Allow Enter key inside modals
+    // Allow Enter key inside modals & backdrop click to close
     document.getElementById("al-password").addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitAttackCredentials(document.getElementById("al-submit-btn"));
     });
     document.getElementById("pw-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") document.getElementById("pw-submit-btn").click();
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.classList.remove("open");
+      });
     });
 
     updateAuthUI();
